@@ -60,7 +60,14 @@ UTexture2D* Import(UPackage* Package, FName Name, const FString& PngPath, const 
 	Texture->SRGB = true;
 	Texture->CompressionSettings = TC_Default;
 	Texture->LODGroup = TEXTUREGROUP_World;
-	Texture->MipGenSettings = TMGS_FromTextureGroup;
+	// The client flipbook has no gutters. Coarse mips mix the neighbouring
+	// frames along the UV seam and draw bright vertical lines.
+	const bool bFireAtlas = Spec.Source == TEXT("FX_E_T.Flameset.de_fire_0000");
+	Texture->MipGenSettings = bFireAtlas ? TMGS_NoMipmaps : TMGS_FromTextureGroup;
+	if (bFireAtlas || Spec.Source == TEXT("FX_E_T.Flameset.de_fire_glow"))
+	{
+		Texture->NeverStream = true;
+	}
 	Texture->AddressX = Spec.bClampU ? TA_Clamp : TA_Wrap;
 	Texture->AddressY = Spec.bClampV ? TA_Clamp : TA_Wrap;
 	L2Metadata::Set(Texture, L2Metadata::Source, Spec.Source);

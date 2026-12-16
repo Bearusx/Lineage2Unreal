@@ -163,11 +163,9 @@ FL2TileLightsResult PlaceLights(UWorld* World, const FL2TileManifest& Tile, cons
 		UPointLightComponent* C = CastChecked<UPointLightComponent>(Actor->GetLightComponent());
 		C->SetMobility(EComponentMobility::Movable);
 		C->SetIntensityUnits(ELightUnits::Candelas);
-		const bool bAltar = Tile.Tile == TEXT("17_25") && L.Actor == TEXT("StaticMeshActor628_Fire");
-		const bool bHallFill = Tile.Tile == TEXT("17_25") && (L.Actor == TEXT("Light23") || L.Actor == TEXT("Light29"));
-		C->SetIntensity(bAltar ? 38.f : bHallFill ? 23.f : L.bFire ? L.IntensityCd*2.f : L.IntensityCd);
+		C->SetIntensity(L.IntensityCd);
 		C->SetAttenuationRadius(L.RadiusCm);
-		C->SetLightColor(bAltar ? FLinearColor(0.16f,0.43f,1.f) : L.Color);
+		C->SetLightColor(L.Color);
 		if (USpotLightComponent* Spot = Cast<USpotLightComponent>(C))
 		{
 			Spot->SetInnerConeAngle(0.f);

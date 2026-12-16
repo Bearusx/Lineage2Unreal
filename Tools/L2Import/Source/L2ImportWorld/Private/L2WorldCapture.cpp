@@ -162,6 +162,14 @@ int32 RunShots(const FString& Params)
 			Prop->SetPropertyValue_InContainer(*It, Hour);
 			FPropertyChangedEvent Changed(Prop);
 			It->PostEditChangeProperty(Changed);
+			float Strength;
+			if (FParse::Value(*Params, TEXT("-wind="), Strength))
+			{
+				auto* Wind = FindFieldChecked<FFloatProperty>(It->GetClass(), TEXT("WindStrength"));
+				Wind->SetPropertyValue_InContainer(*It, Strength);
+				FPropertyChangedEvent WindChanged(Wind);
+				It->PostEditChangeProperty(WindChanged);
+			}
 			break;
 		}
 	}

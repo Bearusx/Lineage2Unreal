@@ -2,6 +2,7 @@
 
 #include "HAL/IConsoleManager.h"
 #include "L2WorldRun.h"
+#include "L2Effects.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(L2ImportWorldCommandlet)
 
@@ -15,6 +16,10 @@ UL2ImportWorldCommandlet::UL2ImportWorldCommandlet()
 
 int32 UL2ImportWorldCommandlet::Main(const FString& Params)
 {
+	if (FParse::Param(*Params, TEXT("FlamesOnly")))
+	{
+		return L2Effects::RefreshFlames(TEXT("/Game/L2/FX")) ? 0 : 1;
+	}
 	const auto Args = L2WorldRun::ParseArgs(Params);
 	if (Args.HasError())
 	{

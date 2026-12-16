@@ -2,6 +2,14 @@
 
 #include "Engine/Texture2D.h"
 #include "L2MaterialGraph.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Materials/MaterialExpressionCollectionParameter.h"
+#include "Materials/MaterialExpressionCustom.h"
+#include "Materials/MaterialExpressionLocalPosition.h"
+#include "Materials/MaterialExpressionObjectLocalBounds.h"
+#include "Materials/MaterialExpressionWorldPosition.h"
+#include "Materials/MaterialExpressionObjectPositionWS.h"
+
 #include "L2Metadata.h"
 #include "MaterialEditingLibrary.h"
 #include "Materials/Material.h"
@@ -92,7 +100,7 @@ UMaterialExpression* MakeFlipbook(FGraph& G, UMaterialExpression* Uv)
 }
 
 /** Builds the graph for `Kind` into an empty material. */
-bool BuildGraph(UMaterial* M, EL2MaterialKind Kind)
+bool BuildGraph(UMaterial* M, EL2MaterialKind Kind, bool bWind)
 {
 	FGraph G(M);
 	M->TwoSided = false; // instances override it
@@ -136,6 +144,12 @@ bool BuildGraph(UMaterial* M, EL2MaterialKind Kind)
 		break;
 	}
 	G.Output(Color, TEXT(""), MP_BaseColor);
+	if (bWind && Kind == EL2MaterialKind::Masked)
+	{
+		M->TwoSided = true;
+		M->SetShadingModel(MSM_TwoSidedFoliage);
+		G.Output(G.Mul(Color, TEXT(""), G.Scalar(TEXT("Transmission"), .65f), TEXT("")), TEXT(""), MP_SubsurfaceColor);
+	}
 	G.Output(HasEmissive, TEXT(""), MP_EmissiveColor);
 	G.Output(G.Scalar(L2MasterParams::Roughness, 0.9f), TEXT(""), MP_Roughness);
 	G.Output(G.Scalar(L2MasterParams::Specular, 0.2f), TEXT(""), MP_Specular);
@@ -151,22 +165,98 @@ bool BuildGraph(UMaterial* M, EL2MaterialKind Kind)
 	}
 	return G.Ok();
 }
+// One per world. XY is the prevailing direction, Z is the weather-adjusted
+// strength. The material clock drives gusts without per-tree CPU ticks.
+UMaterialParameterCollection* WindCollection(const FString& Folder, TArray<UPackage*>& Changed)
+{
+	const FString Name = TEXT("MPC_L2_Wind");
+	UPackage* Package = CreatePackage(*(Folder / Name));
+	Package->FullyLoad();
+	auto* Collection = FindObject<UMaterialParameterCollection>(Package, *Name);
+	if (!Collection)
+	{
+		Collection = NewObject<UMaterialParameterCollection>(Package, *Name, RF_Public | RF_Standalone);
+		Collection->PreEditChange(nullptr);
+		auto& Wind = Collection->VectorParameters.AddDefaulted_GetRef();
+		Wind.ParameterName = TEXT("Wind");
+		Wind.DefaultValue = FLinearColor(.8660254f,.5f,1.f,0.f);
+		Collection->PostEditChange();
+		Collection->MarkPackageDirty();
+		Changed.Add(Package);
+	}
+	return Collection;
+}
+
+bool AddWind(UMaterial* M, UMaterialParameterCollection* Collection, bool bLeaves)
+{
+	FGraph G(M);
+	auto* Wind = G.Make<UMaterialExpressionCollectionParameter>();
+	Wind->Collection = Collection;
+	Wind->ParameterName = TEXT("Wind");
+	Wind->ParameterId = Collection->GetParameterId(Wind->ParameterName);
+	auto* Bounds = G.Make<UMaterialExpressionObjectLocalBounds>();
+	auto* Position = G.Make<UMaterialExpressionWorldPosition>();
+	Position->WorldPositionShaderOffset = WPT_ExcludeAllShaderOffsets;
+	auto* Node = G.Make<UMaterialExpressionCustom>();
+	Node->Description = TEXT("Rooted wind bend and leaf flutter");
+	Node->OutputType = CMOT_Float3;
+	Node->Inputs.Reset();
+	auto Pin = [Node](FName Name, UMaterialExpression* Expr, int32 Output = 0)
+	{
+		auto& In = Node->Inputs.AddDefaulted_GetRef();
+		In.InputName = Name;
+		In.Input.Connect(Output,Expr);
+	};
+	Pin(TEXT("WindData"), Wind);
+	auto* Clock = G.Make<UMaterialExpressionTime>();
+	Clock->bIgnorePause = true;
+	Pin(TEXT("Seconds"), Clock);
+	Pin(TEXT("LocalPos"), G.Make<UMaterialExpressionLocalPosition>());
+	Pin(TEXT("WorldPos"), Position);
+	Pin(TEXT("BasePos"), Bounds, 2);
+	Pin(TEXT("Span"), Bounds, 1);
+	Pin(TEXT("Centre"), G.Make<UMaterialExpressionObjectPositionWS>());
+	Pin(TEXT("Flutter"), G.Scalar(TEXT("LeafFlutter"), bLeaves ? 1.f : 0.f));
+	Node->Code = TEXT(R"SHADER(
+float height = max(1.0,Span.z);
+float h = saturate((LocalPos.z-BasePos.z)/height);
+float mask = smoothstep(0.055,1.0,h);
+float2 axis = WindData.xy;
+float2 side = float2(-axis.y,axis.x);
+float strength = clamp(WindData.z,0.0,3.0);
+float seed = dot(Centre.xy,float2(.0091,.0057));
+float wave = dot(WorldPos.xy,axis)*.0019;
+float gust = .72 + .28*sin(Seconds*.83-wave) + .13*sin(Seconds*1.41-wave*1.8);
+float phase = Seconds*(1.63+.23*sin(seed))-wave*.28+seed;
+float2 sway = axis*(.45+.75*sin(phase)+.21*sin(phase*2.35)) + side*.26*cos(phase*1.31);
+float ripple = sin(Seconds*5.7-wave*7.0+LocalPos.z*.013);
+float fine = sin(Seconds*9.3+dot(WorldPos,float3(.028,.016,.024)));
+float amplitude = min(42.0,height*.032)*strength*mask;
+float3 bend = float3(sway*gust,-.036*dot(sway,sway)*strength);
+float3 leaves = float3(axis*ripple+.38*side*fine, .47*ripple+.32*fine);
+return amplitude * (bend + Flutter*.19*leaves);
+)SHADER");
+	G.Output(Node,TEXT(""),MP_WorldPositionOffset);
+	return G.Ok();
+}
+
 } // namespace
 
 FL2MasterMaterials::FL2MasterMaterials(FString InFolder) : Folder(MoveTemp(InFolder)) {}
 
-UMaterial* FL2MasterMaterials::Get(EL2MaterialKind Kind, FString& OutError)
+UMaterial* FL2MasterMaterials::Get(EL2MaterialKind Kind, FString& OutError, bool bWind)
 {
-	if (const TStrongObjectPtr<UMaterial>* Hit = Cache.Find(Kind))
+	const FString Name = FString::Printf(TEXT("M_L2_%s%s"), bWind ? TEXT("Wind_") : TEXT(""), LexToString(Kind));
+	if (const TStrongObjectPtr<UMaterial>* Hit = Cache.Find(Name))
 	{
 		return Hit->Get();
 	}
-	const FString Name = FString::Printf(TEXT("M_L2_%s"), LexToString(Kind));
+
 	const FString PackageName = Folder / Name;
 	UPackage* Package = CreatePackage(*PackageName);
 	Package->FullyLoad();
 	UMaterial* M = FindObject<UMaterial>(Package, *Name);
-	const FString Wanted = FString::FromInt(Version);
+	const FString Wanted = FString::FromInt(Version) + (bWind ? TEXT("-wind2") : TEXT(""));
 	if (M == nullptr || L2Metadata::Get(M, L2Metadata::MasterVersion) != Wanted)
 	{
 		if (M == nullptr)
@@ -175,7 +265,8 @@ UMaterial* FL2MasterMaterials::Get(EL2MaterialKind Kind, FString& OutError)
 		}
 		M->PreEditChange(nullptr);
 		UMaterialEditingLibrary::DeleteAllMaterialExpressions(M);
-		if (!BuildGraph(M, Kind))
+		if (!BuildGraph(M, Kind, bWind) ||
+		    (bWind && !AddWind(M, WindCollection(Folder, Changed), Kind != EL2MaterialKind::Opaque)))
 		{
 			OutError = FString::Printf(TEXT("%s: a node connection failed while building the graph"), *PackageName);
 			return nullptr;
@@ -186,7 +277,7 @@ UMaterial* FL2MasterMaterials::Get(EL2MaterialKind Kind, FString& OutError)
 		M->MarkPackageDirty();
 		Changed.Add(Package);
 	}
-	Cache.Add(Kind, TStrongObjectPtr<UMaterial>(M));
+	Cache.Add(Name, TStrongObjectPtr<UMaterial>(M));
 	return M;
 }
 

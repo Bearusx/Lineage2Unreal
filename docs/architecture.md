@@ -11,6 +11,16 @@ The game and editor targets under Source build the L2Remastered module. Its Buil
 - ApplyHour updates environmental state. Cycle uses game time for a weather sequence with a default duration of 30 real minutes. Test fixed weather and Cycle independently.
 - Rain particles and audio use explicit StylizedWeather paths in the constructor. Search C++ references before moving packages.
 
+## Wind and fire
+
+Enable Realtime in the level viewport. On the time actor, open **L2 Preview** and vary **Wind Strength** from 0 to 3. At 0, tree motion stops while the client flame animation continues. Wind Direction runs from world +X at 0 degrees toward +Y at 90 degrees. Weather increases the strength up to the same cap of 3.
+
+The time actor writes direction and strength to `MPC_L2_Wind`. Vegetation materials use the mesh height to keep the base still.
+
+The source mesh `FX_E_S.Flameset.Default_Flame01` contains a flat flame and a separate glow plane. [L2FlameVolume.cpp](../Tools/L2Import/Source/L2ImportWorld/Private/L2FlameVolume.cpp) uses the imported client texture `T_de_fire_0000` directly. Its 16 frames play at 30 fps. Two perpendicular projections of the same frame define the fire inside an upright cube. The shader wraps the client glow texture `T_de_fire_glow` around that volume, uses scene depth to stop at the holder and reads wind from `MPC_L2_Wind`. This client mesh has no separate smoke emitter. The client mesh remains available in Content.
+
+When changing the volume shader, update both `L2.Volume` version strings, build the editor target, then run UnrealEditor-Cmd with the project file and `-run=L2ImportWorld -FlamesOnly -AllowCommandletRendering -RenderOffscreen -unattended`. This refreshes the two shared materials. Changing component dimensions also requires updating the placements. Compare the front and edge-on views of a wall torch, an outdoor stand and the central brazier on tile 17_25.
+
 ## Editor tools
 
 [Tools/L2Import](../Tools/L2Import) holds a source snapshot. Run the setup script in the setup guide to copy it into Plugins/L2Import. The working plugin is ignored so an existing external pipeline link stays intact. The script never overwrites it. After a snapshot change, compare the two trees and sync the descriptor and Source manually with the editor closed. Commit changes under Tools. The upstream pipeline and raw inputs are separate.

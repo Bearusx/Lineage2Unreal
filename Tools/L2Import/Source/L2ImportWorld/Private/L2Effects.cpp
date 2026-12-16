@@ -125,6 +125,15 @@ UMaterialInstanceConstant* EmitterMaterial(const FString& Workspace, const FStri
 	{
 		return nullptr;
 	}
+	// The volume samples this small atlas with custom UVs that the texture
+	// streamer cannot estimate. Coarse resident mips smear adjacent frames.
+	if (TextureName == TEXT("T_FX_Fire_Default_Flame01_Flame") && !Texture->NeverStream)
+	{
+		Texture->PreEditChange(nullptr);
+		Texture->NeverStream = true;
+		Texture->PostEditChange();
+		Texture->MarkPackageDirty();
+	}
 	const FString MiName = FString::Printf(TEXT("MI_%s_%s"), *Effect.Name, *E.Name);
 	UPackage* MiPackage = nullptr;
 	UMaterialInstanceConstant* Mi = Find<UMaterialInstanceConstant>(Dir / MiName, MiName, MiPackage);
@@ -503,14 +512,14 @@ FL2TileEffectsResult PlaceEffects(UWorld* World, const FL2TileManifest& Tile, co
 			}
 		}
 		Actor->SetActorScale3D(FVector(T.Scale));
-		Actor->GetNiagaraComponent()->SetAsset(System);
 		if (System->GetName() == TEXT("NS_FX_Fire_Default_Flame01"))
 		{
-			const bool bMagic = Tile.Tile == TEXT("17_25") && T.Actor == TEXT("StaticMeshActor628");
-			if (UMaterial* M = L2FlameVolume::Build(FxFolder, bMagic))
-				L2FlameVolume::Attach(Actor, M, bMagic);
+			const bool bBrazier = Tile.Tile == TEXT("17_25") && T.Actor == TEXT("StaticMeshActor628");
+			if (UMaterial* M = L2FlameVolume::Build(FxFolder, bBrazier))
+				L2FlameVolume::Attach(Actor, M, bBrazier);
 			else Result.Errors.Add(TEXT("Failed to build flame volume material"));
 		}
+		else Actor->GetNiagaraComponent()->SetAsset(System);
 		Actor->Tags = {FName(FString(L2WorldActors::TileTag) + Tile.Tile),
 		               FName(FString(L2WorldActors::SourceTag) + Tile.Map + TEXT(".") + T.Actor)};
 		Actor->SetActorLabel(Name, false);

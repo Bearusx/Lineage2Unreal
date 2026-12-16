@@ -103,7 +103,9 @@ FL2ObjectResult FL2ObjectImporter::Import(const FString& ObjectJsonRel, TArray<U
 	for (const FL2MaterialInstance& Mi : Object.Materials)
 	{
 		FString Error;
-		UMaterial* Parent = Masters.Get(Mi.Kind, Error);
+		const bool bWind = Object.Category == TEXT("Vegetation") && !Object.Object.StartsWith(TEXT("Brokentree"))
+			&& (Mi.Kind == EL2MaterialKind::Opaque || Mi.Kind == EL2MaterialKind::Masked || Mi.Kind == EL2MaterialKind::Translucent);
+		UMaterial* Parent = Masters.Get(Mi.Kind, Error, bWind);
 		if (Parent == nullptr)
 		{
 			return Fail(Error);
@@ -115,7 +117,7 @@ FL2ObjectResult FL2ObjectImporter::Import(const FString& ObjectJsonRel, TArray<U
 		UMaterialEditingLibrary::ClearAllMaterialInstanceParameters(Instance);
 		Instance->BasePropertyOverrides = FMaterialInstanceBasePropertyOverrides();
 		Instance->BasePropertyOverrides.bOverride_TwoSided = true;
-		Instance->BasePropertyOverrides.TwoSided = Mi.bTwoSided;
+		Instance->BasePropertyOverrides.TwoSided = Mi.bTwoSided || (bWind && Mi.Kind == EL2MaterialKind::Masked);
 		if (Mi.Kind == EL2MaterialKind::Masked && Mi.AlphaCutoff.IsSet())
 		{
 			Instance->BasePropertyOverrides.bOverride_OpacityMaskClipValue = true;

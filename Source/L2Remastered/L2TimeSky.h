@@ -6,6 +6,7 @@
 
 class ADirectionalLight;
 class ASkyLight;
+class UMaterialParameterCollection;
 class AExponentialHeightFog;
 class APostProcessVolume;
 class UParticleSystemComponent;
@@ -24,6 +25,12 @@ public:
 	virtual bool ShouldTickIfViewportsOnly() const override { return true; }
 	UPROPERTY(EditInstanceOnly, Category="L2 Preview")
 	EL2Weather Weather = EL2Weather::Cycle;
+	/** Multiplier for vegetation motion. Zero gives still air in any weather. */
+	UPROPERTY(EditInstanceOnly, Category="L2 Preview", meta=(ClampMin="0", ClampMax="3", Delta="0.05"))
+	float WindStrength = 1.f;
+	/** Direction the air travels in degrees from world +X towards +Y. */
+	UPROPERTY(EditInstanceOnly, Category="L2 Preview", meta=(ClampMin="0", ClampMax="360"))
+	float WindDirection = 30.f;
 	/** Length of one weather sequence in real minutes during Play. */
 	UPROPERTY(EditInstanceOnly, Category="L2 Preview", meta=(ClampMin="1", ClampMax="240"))
 	float WeatherMinutes = 30.f;
@@ -72,6 +79,10 @@ public:
 private:
 	void Sync();
 	void UpdateStorm(float DeltaSeconds);
+	void UpdateWind();
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialParameterCollection> WindCollection;
+	bool bWindInitialized = false;
 	void RollThunder();
 	float Cloud = 0, Wet = 0, Storm = 0, Flash = 0;
 	float StrikeIn = 4, RumbleIn = -1, StopRumbleIn = -1;

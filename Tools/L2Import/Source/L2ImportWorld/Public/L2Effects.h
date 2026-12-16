@@ -19,6 +19,7 @@ struct FL2TileEffectsResult
 
 namespace L2Effects
 {
+L2IMPORTWORLD_API bool RefreshFlames(const FString& Folder);
 /** Bump when what BuildSystem makes of an effect.json changes: every system is rebuilt. */
 inline constexpr int32 Version = 4; // 2: frame ranges and warmup; 3: textures in the key, loop speed, bounds peaks
 

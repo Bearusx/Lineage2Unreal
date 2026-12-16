@@ -6,6 +6,7 @@ public class L2ImportWorld : ModuleRules
 	public L2ImportWorld(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+		bUseUnity = false; // Import tests and implementation files have file-local helpers with shared names.
 		CppStandard = CppStandardVersion.Cpp20;
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "L2ImportCore", "Landscape" });
 		PrivateDependencyModuleNames.AddRange(new string[] { "UnrealEd", "MaterialEditor", "Foliage", "RHI", "L2ImportAssets", "Json", "MeshDescription", "StaticMeshDescription", "ImageWrapper", "RenderCore", "Niagara", "NiagaraCore", "NiagaraShader", "NiagaraEditor" });

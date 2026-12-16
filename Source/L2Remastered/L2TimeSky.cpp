@@ -1,4 +1,6 @@
 #include "L2TimeSky.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Materials/MaterialParameterCollectionInstance.h"
 #include "Components/AudioComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Engine/ExponentialHeightFog.h"
@@ -83,10 +85,13 @@ AL2TimeSky::AL2TimeSky()
 #if WITH_EDITOR
 void AL2TimeSky::PostEditChangeProperty(FPropertyChangedEvent& Event)
 {
+	const bool bWind = Event.GetPropertyName() == GET_MEMBER_NAME_CHECKED(AL2TimeSky, WindStrength)
+		|| Event.GetPropertyName() == GET_MEMBER_NAME_CHECKED(AL2TimeSky, WindDirection);
 	const bool bPreview = Event.GetPropertyName() == GET_MEMBER_NAME_CHECKED(AL2TimeSky, PreviewHour)
 		|| Event.GetPropertyName() == GET_MEMBER_NAME_CHECKED(AL2TimeSky, Weather);
 	const bool bDragging = (Event.ChangeType & EPropertyChangeType::Interactive) != 0;
 	Super::PostEditChangeProperty(Event);
+	if (bWind && GetWorld()) UpdateWind();
 	if (bPreview && GetWorld() && !GetWorld()->IsGameWorld() && IsValid(Sky))
 	{
 		FEditorScriptExecutionGuard Guard;
@@ -133,6 +138,13 @@ void AL2TimeSky::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	if (GetWorld()->IsGameWorld()) Sync();
+#if WITH_EDITOR
+	else if (!bWindInitialized && IsValid(Sky))
+	{
+		FEditorScriptExecutionGuard Guard;
+		ApplyHour(PreviewHour);
+	}
+#endif
 	UpdateStorm(DeltaSeconds);
 }
 
@@ -177,6 +189,7 @@ void AL2TimeSky::ApplyHour(double NewHour)
 	Cloud = Auto ? Band(.29f,.49f,.82f,.98f) : float(Weather >= EL2Weather::Overcast);
 	Wet = Auto ? Band(.45f,.56f,.71f,.86f) : float(Weather >= EL2Weather::Rain);
 	Storm = Auto ? Band(.59f,.63f,.66f,.71f) : float(Weather == EL2Weather::Thunderstorm);
+	UpdateWind();
 	const int32 Coverage = FMath::RoundToInt(2.f+2.f*Cloud+Wet);
 	if (auto* P = FindFProperty<FIntProperty>(Sky->GetClass(), TEXT("CloudCoverage")))
 		P->SetPropertyValue_InContainer(Sky, Coverage);
@@ -296,5 +309,22 @@ void AL2TimeSky::UpdateStorm(float Dt)
 		Flash = FMath::FRandRange(4.f, 8.f);
 		StrikeIn = FMath::FRandRange(12.f, 32.f);
 		RumbleIn = FMath::FRandRange(1.25f, 3.75f);
+	}
+}
+
+// One update per weather change for all vegetation. Gust motion is GPU driven.
+void AL2TimeSky::UpdateWind()
+{
+	if (!WindCollection && !bWindInitialized)
+	{
+		WindCollection = LoadObject<UMaterialParameterCollection>(nullptr,
+			TEXT("/Game/L2/Materials/Masters/MPC_L2_Wind.MPC_L2_Wind"));
+	}
+	bWindInitialized = true;
+	if (auto* Instance = GetWorld()->GetParameterCollectionInstance(WindCollection))
+	{
+		const float Angle = FMath::DegreesToRadians(WindDirection);
+		const float Strength = FMath::Clamp(WindStrength*(1.f + .35f*Cloud + .55f*Wet + .85f*Storm),0.f,3.f);
+		Instance->SetVectorParameterValue(TEXT("Wind"), FLinearColor(FMath::Cos(Angle), FMath::Sin(Angle), Strength, 0.f));
 	}
 }

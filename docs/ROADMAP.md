@@ -10,7 +10,7 @@ The first two milestones describe the existing development tools. Later mileston
 ## In progress
 
 - **03 · Talking Island.** Pick adjacent cells in L2World. Record coordinates, check terrain edges, collision and object placement, unload and reload both cells, then compare screenshots. Close this milestone when the test route is repeatable and blocking placement defects are resolved.
-- **04 · Atmosphere.** Verify time preview, weather transitions and rain audio on that route. Wind controls and vegetation materials are being worked on locally. Review them separately before merging. Check that zero wind leaves foliage still.
+- **04 · Atmosphere.** Verify time preview, weather transitions and rain audio on that route. Use Wind Strength and Wind Direction under L2 Preview to check foliage and torch movement. Verify that zero wind leaves foliage still and the flame animation continues.
 
 ## Next
 

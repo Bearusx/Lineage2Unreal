@@ -1,4 +1,12 @@
 #include "L2FlameVolume.h"
+#include "Materials/MaterialExpressionObjectRadius.h"
+#include "Engine/Texture2D.h"
+#include "Materials/MaterialExpressionTextureObject.h"
+#include "L2Effects.h"
+#include "FileHelpers.h"
+#include "ShaderCompiler.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Materials/MaterialExpressionCollectionParameter.h"
 #include "L2MaterialGraph.h"
 #include "L2Metadata.h"
 #include "NiagaraActor.h"
@@ -8,6 +16,8 @@
 #include "Materials/MaterialExpressionLocalPosition.h"
 #include "Materials/MaterialExpressionCameraVectorWS.h"
 #include "Materials/MaterialExpressionTime.h"
+#include "Materials/MaterialExpressionSceneDepth.h"
+#include "Materials/MaterialExpressionPixelDepth.h"
 #include "Materials/MaterialExpressionObjectPositionWS.h"
 #include "UObject/Package.h"
 
@@ -16,62 +26,65 @@ namespace L2FlameVolume
 // Front faces of an axis-aligned 1 m cube provide the ray entry. Integrate
 // rising, displaced density along the visible chord of the plume.
 static const TCHAR* FlameCode = TEXT(R"SHADER(
-float3 start = Entry * 0.01;
+float3 start = Entry*.01;
 float3 dir = -normalize(ViewDir);
-float t = Seconds + frac(dot(Centre.xy,float2(0.0173,0.0231))) * 13.0;
-float3 endT = (sign(dir)*0.5-start) / (dir + 0.000001);
-float span = min(endT.x,min(endT.y,endT.z));
-float3 sum = 0;
-float tr = 1;
-float stepLen = max(0.0,span)/40.0;
-float2 swirl = float2(cos(t*2.7),sin(t*2.7));
-[loop] for (int j=0;j<40;j++)
+float t = Seconds + frac(dot(Centre.xy,float2(.00213,.00317)))*19.;
+float3 exitT = ((step(0.,dir)-.5)-start) / (dir+1.e-7);
+float span = max(0.,min(exitT.x,min(exitT.y,exitT.z)));
+// A cube's edge is 2R/sqrt(3). Respect the actual scale at each placement.
+float depthScale = BoundsRadius*1.15470054*max(.001,abs(dot(dir,View.ViewForward)));
+span = min(span, max(0.,OpaqueZ-FrontZ)/max(.001,depthScale));
+if (span<=0.) return float3(0,0,0);
+// Reconstruct a rounded cross-section from the SAME client frame on both axes.
+// The source flame spans 222.22 by 449.00 cm with its base UV at .8825.
+// Glow spans 284.99 by 560.28 cm. Centre it on the fire instead of the
+// separate offset quad used in the original mesh.
+float frame = floor(frac(t * (30.0 / 16.0)) * 16.);
+float2 cell = float2(fmod(frame,4.),floor(frame*.25));
+float ds = span/56.;
+float3 peak = 0;
+float3 column = 0;
+float3 halo = 0;
+[loop] for (int j=0; j<56; ++j)
 {
-    float3 p = start + dir * ((j+0.5)*stepLen);
-    float h = p.z + 0.5;
-    float2 q = p.xy;
-    float lift = h*9.0-t*5.3;
-    q -= h * float2(0.081*sin(lift+sin(2.1*t)),0.057*cos(1.37*lift+0.9*t));
-    float a = h*6.8-t*2.7+0.52*sin(lift*1.14);
-    float3 eddy = float3(q*29.0, h*17.0-t*7.3);
-    q += sin(eddy.zx + 1.36*sin(eddy.yz))*0.021*(0.5+h);
-    q += cos(eddy.yz*2.4+sin(eddy.zx*1.8))*.009;
-    float2 arm = float2(cos(a),sin(a))*(0.046+0.097*sin(3.14*h));
-    float3 v = float3(q*17.0,h*12.0-t*8.0);
-    float turbulence = dot(sin(v+sin(v.yzx*1.63)),cos(v.zxy*1.23)) * 0.32;
-    float r = length(q);
-    float d = r;
-    if (Magic>0.5)
+    float3 pos = start+dir*((j+.5)*ds);
+    float h = pos.z+.5;
+    float2 q = pos.xy-Air.xy*Air.z*.018*h*h;
+    float radius = length(q);
+    if (radius>.32 || h>.965) continue;
+    // Tilt the depth axis to avoid mirrored lobes in diagonal views.
+    float2 axes = float2(.94*q.x-.342*q.y,.342*q.x+.94*q.y);
+    float2 u = .5-axes*float2(1.,1.16)*(440./222.22);
+    float v = .8825-h*(440./449.);
+    if (all(abs(u-.5)<.492) && v>.004 && v<.996)
     {
-        float filaments = min(length(q-arm),length(q+arm*0.72+0.048*sin(eddy.zx)));
-        d = min(r*1.25,filaments*1.48+0.027*sin(eddy.z*1.13));
+        float3 a = Texture2DSampleLevel(Atlas,AtlasSampler,(cell+float2(u.x,v))*.25,0).rgb;
+        float3 b = Texture2DSampleLevel(Atlas,AtlasSampler,(cell+float2(u.y,v))*.25,0).rgb;
+        float foot = smoothstep(.0,.062,h);
+        float3 fire = min(a,b)*foot*(1.-smoothstep(.085+.08*foot,.16+.08*foot,radius));
+        peak = max(peak,fire);
+        column += ds*fire;
     }
-    else
-    {
-        float2 fork = swirl*0.095;
-        d = min(r,min(length(q-fork),length(q+fork))*1.55+0.045);
-    }
-    float radius = (0.183-0.155*h)*sqrt(saturate(h*12.0+0.18));
-    float heat = saturate(1.0-d/max(radius,0.02)+0.63*turbulence-h*0.19);
-    heat *= smoothstep(0.0,0.045,h)*(1.0-smoothstep(0.60,0.94,h));
-    float density = smoothstep(0.04,0.75,heat);
-    float3 edge = lerp(float3(1.0,0.065,0.003),float3(0.36,0.025,1.0),Magic);
-    float3 core = lerp(float3(1.0,0.72,0.265),float3(0.08,0.92,1.0),Magic);
-    float3 col = lerp(edge,core,smoothstep(0.18,0.9,heat));
-    float alpha = 1.0-exp(-density*stepLen*16.0);
-    sum += tr*alpha*col*(0.85+1.85*heat);
-    tr *= 1.0-alpha;
+    // Radial integration keeps the soft client glow attached through a full orbit.
+    float2 uv = float2(.5+radius*(440./284.99),.758-h*(440./560.28));
+    float3 glow = Texture2DSampleLevel(Glow,GlowSampler,uv,0).rgb;
+    halo += ds*glow*smoothstep(0.,.09,h)*(1.-smoothstep(.72,.955,h));
 }
-return sum;
+// Preserve fine tongues from the source even where the volume gets very thin.
+return peak*.37+column*2.85+halo*.46;
 )SHADER");
 
-UMaterial* Build(const FString& Folder, bool bMagic)
+UMaterial* Build(const FString& Folder, bool bBrazier)
 {
-	const FString Name = bMagic ? TEXT("M_L2_AstralBrazier") : TEXT("M_L2_TorchVolume");
+	const FString Name = bBrazier ? TEXT("M_L2_AstralBrazier") : TEXT("M_L2_TorchVolume");
 	UPackage* P = CreatePackage(*(Folder / Name));
 	P->FullyLoad();
 	auto* M = FindObject<UMaterial>(P, *Name);
-	if (M && L2Metadata::Get(M, TEXT("L2.Volume")) == TEXT("2")) return M;
+	if (M && L2Metadata::Get(M, TEXT("L2.Volume")) == TEXT("10")) return M;
+	const FString AtlasName = TEXT("/Game/L2/Environment/Props/Common/Default_Flame01/Textures/T_de_fire_0000.T_de_fire_0000");
+	auto* Frames = LoadObject<UTexture2D>(nullptr, *AtlasName);
+	auto* GlowTexture = LoadObject<UTexture2D>(nullptr, TEXT("/Game/L2/Environment/Props/Common/Default_Flame01/Textures/T_de_fire_glow.T_de_fire_glow"));
+	if (!Frames || !GlowTexture) return nullptr;
 	if (!M) M = NewObject<UMaterial>(P, *Name, RF_Public | RF_Standalone);
 	M->PreEditChange(nullptr);
 	UMaterialEditingLibrary::DeleteAllMaterialExpressions(M);
@@ -90,21 +103,41 @@ UMaterial* Build(const FString& Folder, bool bMagic)
 		Pin.InputName = NameIn;
 		Pin.Input.Connect(0, Expr);
 	};
+	auto* Atlas = G.Make<UMaterialExpressionTextureObject>();
+	Atlas->Texture = Frames;
+	Input(TEXT("Atlas"), Atlas);
+	auto* Glow = G.Make<UMaterialExpressionTextureObject>();
+	Glow->Texture = GlowTexture;
+	Input(TEXT("Glow"), Glow);
 	Input(TEXT("Entry"), G.Make<UMaterialExpressionLocalPosition>());
 	Input(TEXT("ViewDir"), G.Make<UMaterialExpressionCameraVectorWS>());
-	Input(TEXT("Seconds"), G.Make<UMaterialExpressionTime>());
+	Input(TEXT("OpaqueZ"), G.Make<UMaterialExpressionSceneDepth>());
+	Input(TEXT("FrontZ"), G.Make<UMaterialExpressionPixelDepth>());
+	auto* Clock = G.Make<UMaterialExpressionTime>();
+	Clock->bIgnorePause = true;
+	Input(TEXT("Seconds"), Clock);
+	auto* Wind = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/L2/Materials/Masters/MPC_L2_Wind.MPC_L2_Wind"), nullptr, LOAD_NoWarn);
+	if (Wind)
+	{
+		auto* Air = G.Make<UMaterialExpressionCollectionParameter>();
+		Air->Collection = Wind;
+		Air->ParameterName = TEXT("Wind");
+		Air->ParameterId = Wind->GetParameterId(Air->ParameterName);
+		Input(TEXT("Air"), Air);
+	}
+	else Input(TEXT("Air"), G.Vector(TEXT("FallbackWind"), FLinearColor(1.f,0.f,.5f,0.f)));
 	Input(TEXT("Centre"), G.Make<UMaterialExpressionObjectPositionWS>());
-	Input(TEXT("Magic"), G.Scalar(TEXT("Magic"), bMagic ? 1.f : 0.f));
+	Input(TEXT("BoundsRadius"), G.Make<UMaterialExpressionObjectRadius>());
 	G.Output(Node, TEXT(""), MP_EmissiveColor);
 	if (!G.Ok()) return nullptr;
 	UMaterialEditingLibrary::LayoutMaterialExpressions(M);
-	L2Metadata::Set(M, TEXT("L2.Volume"), TEXT("2"));
+	L2Metadata::Set(M, TEXT("L2.Volume"), TEXT("10"));
 	M->PostEditChange();
 	M->MarkPackageDirty();
 	return M;
 }
 
-void Attach(ANiagaraActor* Actor, UMaterial* Material, bool bMagic)
+void Attach(ANiagaraActor* Actor, UMaterial* Material, bool bBrazier)
 {
 	auto* C = NewObject<UStaticMeshComponent>(Actor, TEXT("FlameVolume"), RF_Transactional);
 	Actor->AddInstanceComponent(C);
@@ -117,9 +150,23 @@ void Attach(ANiagaraActor* Actor, UMaterial* Material, bool bMagic)
 	C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")));
 	C->SetMaterial(0,Material);
 	C->SetUsingAbsoluteRotation(true);
-	const float Size = bMagic ? 1.94f : 1.46f;
+	constexpr float Size = 4.4f;
 	C->SetRelativeScale3D(FVector(Size));
-	C->SetRelativeLocation(FVector(0,0,Size*50.f));
+	C->SetRelativeLocation(Actor->GetActorQuat().UnrotateVector(FVector(0,0,Size*50.f)));
 	C->RegisterComponent();
 }
+}
+
+// Rebuild the shared materials without touching placements or editor changes.
+bool L2Effects::RefreshFlames(const FString& Folder)
+{
+	TArray<UPackage*> Packages;
+	for (bool bBrazier : {false,true})
+	{
+		UMaterial* M = L2FlameVolume::Build(Folder,bBrazier);
+		if (!M) return false;
+		Packages.Add(M->GetOutermost());
+	}
+	GShaderCompilingManager->FinishAllCompilation();
+	return UEditorLoadingAndSavingUtils::SavePackages(Packages, true);
 }

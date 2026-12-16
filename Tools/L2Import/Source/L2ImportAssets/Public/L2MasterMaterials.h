@@ -34,7 +34,7 @@ public:
 	explicit FL2MasterMaterials(FString InFolder);
 
 	/** nullptr with `OutError` set when the master can't be made. */
-	UMaterial* Get(EL2MaterialKind Kind, FString& OutError);
+	UMaterial* Get(EL2MaterialKind Kind, FString& OutError, bool bWind = false);
 
 	/** The packages of the masters made or rebuilt since the last call: the caller saves them before
 	 *  anything that uses them, so a crash never leaves instances pointing at an unsaved master. */
@@ -42,6 +42,6 @@ public:
 
 private:
 	FString Folder;
-	TMap<EL2MaterialKind, TStrongObjectPtr<UMaterial>> Cache;
+	TMap<FString, TStrongObjectPtr<UMaterial>> Cache;
 	TArray<UPackage*> Changed;
 };
