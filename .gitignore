@@ -22,3 +22,6 @@ cmake-build-*/
 *.p12
 *.pem
 /Plugins/L2Import
+
+# Local outreach drafts and Discord administration
+/docs/community/

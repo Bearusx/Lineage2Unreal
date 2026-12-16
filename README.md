@@ -1,7 +1,7 @@
 # Lineage 2 Unreal
 
 **Unreal Engine 5.9 · C++ · World Partition**
-[Developer setup](docs/setup.md) · [Roadmap](docs/ROADMAP.md) · [Known issues](docs/KNOWN_ISSUES.md) · [Contribute](CONTRIBUTING.md) · [Discord](https://discord.gg/Vp7FtxZcq)
+[Developer setup](docs/setup.md) · [Roadmap](docs/ROADMAP.md) · [Known issues](docs/KNOWN_ISSUES.md) · [Contribute](CONTRIBUTING.md) · [Discord](https://discord.gg/SS6gjGnBNK)
 
 Lineage 2 Unreal is an independent fan project exploring how to bring the landscapes of Lineage II into Unreal Engine. Our first test area is **Talking Island**. We use it to check how terrain, buildings, foliage and lighting fit together as the world streams in.
 
@@ -40,7 +40,7 @@ We coordinate map cells before editing, branch from `develop` and review focused
 | Unreal C++ | Add a regression test for malformed import data |
 | Environment art | Compare foliage scale and shading at noon and dusk in the same cell |
 
-[Report a bug](https://github.com/Bearusx/Lineage2Unreal/issues/new) with platform, steps, expected result and a redacted log excerpt. For access questions, join [Discord](https://discord.gg/Vp7FtxZcq) and introduce yourself in **#general**. The current invitation expires 15 January 2027.
+[Report a bug](https://github.com/Bearusx/Lineage2Unreal/issues/new) with platform, steps, expected result and a redacted log excerpt. For access questions, join [Discord](https://discord.gg/SS6gjGnBNK) and introduce yourself in **#general**.
 
 ## Credits and release scope
 
