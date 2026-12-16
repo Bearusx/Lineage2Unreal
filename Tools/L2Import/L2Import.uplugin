@@ -1,0 +1,22 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "0.1.0",
+	"FriendlyName": "L2 Import",
+	"Description": "Imports the pipeline's normalized Lineage II objects and world (textures, materials, static meshes, Landscape, placements). Private use.",
+	"Category": "Editor",
+	"CreatedBy": "L2UE5Pipeline",
+	"EnabledByDefault": true,
+	"CanContainContent": false,
+	"Installed": false,
+	"Modules": [
+		{ "Name": "L2ImportCore", "Type": "Editor", "LoadingPhase": "Default" },
+		{ "Name": "L2ImportAssets", "Type": "Editor", "LoadingPhase": "Default" },
+		{ "Name": "L2ImportWorld", "Type": "Editor", "LoadingPhase": "Default" },
+		{ "Name": "L2ImportCommandlet", "Type": "Editor", "LoadingPhase": "Default" }
+	],
+	"Plugins": [
+		{ "Name": "Interchange", "Enabled": true },
+		{ "Name": "Niagara", "Enabled": true }
+	]
+}
