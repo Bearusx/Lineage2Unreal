@@ -1,4 +1,4 @@
-# Contributing to L2 Remastered
+# Contributing to Lineage 2 Unreal
 
 Start with [setup](docs/setup.md) and the [project guide](docs/architecture.md). Work within the private repository. Check the [asset inventory](docs/assets.md) before adding dependencies.
 

@@ -1,0 +1,17 @@
+Lineage 2 Unreal | Help us test Talking Island in UE 5.9
+
+Remember the road from Talking Island Village down to the harbor? We’re looking for volunteers to help us check how familiar locations look and feel in Unreal Engine 5.9.
+
+Our first goal is a short route that we can revisit at sunrise, noon and dusk. We want to spot terrain seams, misplaced objects and collision problems as neighboring World Partition cells load.
+
+We have a C++ editor project, a world map, an importer for prepared scene data and time-of-day and weather controls. The Mac editor builds and all 17 core importer tests passed.
+
+A few ways to help
+• Windows and Linux developers can reproduce the build and improve the setup guide.
+• Unreal C++ contributors can add importer tests and check cell streaming.
+• Environment artists can review scale, materials and foliage lighting.
+• If you know the island well, suggest a route and the landmarks we should check along it.
+
+This is an independent volunteer project, unaffiliated with NCSOFT. We’re at the editor prototype stage. There’s no playable client or server download yet. The repository is private while we prepare an open release with assets we can share.
+
+Reply here or join [URL=https://discord.gg/Vp7FtxZcq]Discord[/URL] in #general. Tell us what you’d like to work on and which platform you use. Which part of Talking Island would you check first?
