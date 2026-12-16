@@ -35,3 +35,11 @@ Open L2Remastered.uproject with 5.9. Keep Cascade enabled. Open Content/L2/Maps/
 4. Run git status --short and investigate unexpected modified packages before starting work.
 
 Report failures with engine build, OS, map, reproduction steps and a redacted excerpt from Saved/Logs. Keep full logs local.
+
+## Importer regression tests
+
+After building on macOS, export UE_ROOT and run `sh scripts/test-core-mac.sh` from the checkout. The runner sets L2UE_REPO to Tools/Fixtures so the report test can compare serialized output to the pipeline example. On other platforms set that variable to the absolute Tools/Fixtures directory before launching the editor and run L2Import.Core from Automation.
+
+Look for TEST COMPLETE with exit code 0. The baseline has 17 core tests. Tests that require external world inputs may skip their data checks when those inputs are absent. Review the log for warnings. The headless suite does not verify graphics, audio or gameplay.
+
+If a clean Mac build reports a missing shared PCH, use a physical path (cd -P) and retry the build command with -NoUBA.
