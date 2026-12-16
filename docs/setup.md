@@ -1,29 +1,49 @@
 # Developer setup
 
-Install Unreal Engine 5.9 with C++ support, Git, Git LFS and the compiler supported by your engine installation (Xcode on macOS or Visual Studio with Game development with C++ on Windows). Confirm your GitHub account has repository access.
+Use Unreal Engine 5.9 with C++ support, Git LFS and an account with access to this private project. The table shows the intended desktop development environments. Native build and core test verification so far covers macOS only.
 
-Run these commands in Terminal or Git Bash. The first checkout downloads several GB.
+| Host | Tools | Editor target | Graphics |
+| --- | --- | --- | --- |
+| Windows | Git for Windows including Git Bash, Visual Studio with Game development with C++ and Windows SDK | Win64 | DirectX 12, SM6 |
+| Linux | Git, POSIX shell and matching Unreal Linux toolchain | Linux | Vulkan SM6 |
+| macOS | Git, Xcode and command line tools | Mac | Metal SM6 |
+
+Choose the compiler version supported by your engine installation. Windows users should start in **Git Bash**, preferably in a short checkout parent such as `/c/dev` to leave space for generated paths. On Linux and Mac use Terminal. Match file and include capitalization exactly.
+
+## Clone and prepare
+
+The first checkout downloads several GB. Run setup in each new clone before opening Unreal.
 
 ```sh
 git lfs install
-git clone https://github.com/Bearusx/Lineage2Unreal.git
+git clone --branch develop https://github.com/Bearusx/Lineage2Unreal.git
 cd Lineage2Unreal
-sh scripts/setup-git.sh
-git switch develop
-git lfs pull
-git lfs fsck
-sh scripts/setup-plugin.sh
+sh scripts/project.sh setup
 ```
 
-The setup script installs a repository-local Git filter to omit the Android File Server token from DefaultEngine.ini. Run it in every clone before editing settings. Review staged configuration before committing.
+Setup verifies LFS objects, installs a repository-local Git filter to omit the Android File Server token from DefaultEngine.ini and copies the editor plugin into place. Review staged configuration before committing. See [plugin updates](architecture.md#editor-tools) for existing installations.
 
-## Build the editor
+## Build and test
 
-Generate project files from L2Remastered.uproject using the Unreal project services menu. Build L2RemasteredEditor in Development for your platform. Alternatively, on macOS set UE_ROOT to your engine installation and run from the repository root.
+Set UE_ROOT in your current shell to the folder containing Engine. Choose the example for your platform and adjust the path to your actual install.
 
 ```sh
-"$UE_ROOT/Engine/Build/BatchFiles/Mac/Build.sh" L2RemasteredEditor Mac Development -Project="$PWD/L2Remastered.uproject" -WaitMutex
+# Windows in Git Bash
+export UE_ROOT="C:/Program Files/Epic Games/UE_5.9"
+# Linux
+export UE_ROOT="$HOME/UnrealEngine-5.9"
+# macOS
+export UE_ROOT="/Users/Shared/Epic Games/UE_5.9"
 ```
+
+Run the same two commands on each host. Close the editor before rebuilding.
+
+```sh
+sh scripts/project.sh build
+sh scripts/project.sh test
+```
+
+On Windows you can also right-click L2Remastered.uproject, generate Visual Studio project files, open the solution and build Development Editor for Win64. If using the editor Automation window directly, set L2UE_REPO to the absolute Tools/Fixtures directory before launching the editor and select L2Import.Core.
 
 Open L2Remastered.uproject with 5.9. Keep Cascade enabled. Open Content/L2/Maps/L2World explicitly. If the scene appears empty, select the area in the World Partition editor and load the selected cells.
 
@@ -38,7 +58,7 @@ Report failures with engine build, OS, map, reproduction steps and a redacted ex
 
 ## Importer regression tests
 
-After building on macOS, export UE_ROOT and run `sh scripts/test-core-mac.sh` from the checkout. The runner sets L2UE_REPO to Tools/Fixtures so the report test can compare serialized output to the pipeline example. On other platforms set that variable to the absolute Tools/Fixtures directory before launching the editor and run L2Import.Core from Automation.
+The test runner sets L2UE_REPO to Tools/Fixtures so the report test can compare serialized output to the pipeline example.
 
 Look for TEST COMPLETE with exit code 0. The baseline has 17 core tests. Tests that require external world inputs may skip their data checks when those inputs are absent. Review the log for warnings. The headless suite does not verify graphics, audio or gameplay.
 

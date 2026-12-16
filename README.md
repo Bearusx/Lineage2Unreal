@@ -4,7 +4,7 @@ Private Unreal Engine 5.9 C++ project. Start in **/Game/L2/Maps/L2World** to ins
 
 | Goal | Start here |
 | --- | --- |
-| Build and open the project | [Developer setup](docs/setup.md) |
+| Set up Windows, Linux or macOS | [Developer setup](docs/setup.md) |
 | Find code, maps or assets | [Project guide](docs/architecture.md) |
 | Pick up a task and submit changes | [Contributor guide](CONTRIBUTING.md) |
 | Prepare content for wider access | [Asset inventory](docs/assets.md) |
