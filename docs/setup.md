@@ -43,9 +43,9 @@ sh scripts/project.sh build
 sh scripts/project.sh test
 ```
 
-On Windows you can also right-click L2Remastered.uproject, generate Visual Studio project files, open the solution and build Development Editor for Win64. If using the editor Automation window directly, set L2UE_REPO to the absolute Tools/Fixtures directory before launching the editor and select L2Import.Core.
+On Windows you can also right-click Lineage2Unreal.uproject, generate Visual Studio project files, open the solution and build Development Editor for Win64. If using the editor Automation window directly, set L2UE_REPO to the absolute Tools/Fixtures directory before launching the editor and select L2Import.Core.
 
-Open L2Remastered.uproject with 5.9. Keep Cascade enabled. Open Content/L2/Maps/L2World explicitly. If the scene appears empty, select the area in the World Partition editor and load the selected cells.
+Open Lineage2Unreal.uproject with 5.9. Keep Cascade enabled. Open Content/L2/Maps/L2World explicitly. If the scene appears empty, select the area in the World Partition editor and load the selected cells.
 
 ## Verify the checkout
 

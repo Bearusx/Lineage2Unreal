@@ -4,9 +4,9 @@
 using UnrealBuildTool;
 using System.Collections.Generic;
 
-public class L2RemasteredEditorTarget : TargetRules
+public class Lineage2UnrealEditorTarget : TargetRules
 {
-	public L2RemasteredEditorTarget( TargetInfo Target) : base(Target)
+	public Lineage2UnrealEditorTarget( TargetInfo Target) : base(Target)
 	{
 		Type = TargetType.Editor;
 		DefaultBuildSettings = BuildSettingsVersion.V8;

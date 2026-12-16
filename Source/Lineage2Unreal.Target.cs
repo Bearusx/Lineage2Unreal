@@ -4,9 +4,9 @@
 using UnrealBuildTool;
 using System.Collections.Generic;
 
-public class L2RemasteredTarget : TargetRules
+public class Lineage2UnrealTarget : TargetRules
 {
-	public L2RemasteredTarget(TargetInfo Target) : base(Target)
+	public Lineage2UnrealTarget(TargetInfo Target) : base(Target)
 	{
 		Type = TargetType.Game;
 		DefaultBuildSettings = BuildSettingsVersion.V8;

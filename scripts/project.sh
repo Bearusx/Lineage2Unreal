@@ -13,7 +13,7 @@ case "${1:-}" in
   *) echo "Usage: sh scripts/project.sh setup|build|test" >&2; exit 2 ;;
 esac
 : "${UE_ROOT:?Set UE_ROOT to the Unreal Engine 5.9 installation directory}"
-project="$PWD/L2Remastered.uproject"
+project="$PWD/Lineage2Unreal.uproject"
 export L2UE_REPO="$PWD/Tools/Fixtures"
 case "$(uname -s)" in
   MINGW*|MSYS*)
@@ -36,7 +36,7 @@ case "$(uname -s)" in
 esac
 if [ "$1" = build ]; then
     shift
-    "$build" L2RemasteredEditor "$platform" Development "-Project=$project" -WaitMutex "$@"
+    "$build" Lineage2UnrealEditor "$platform" Development "-Project=$project" -WaitMutex "$@"
 else
     "$editor" "$project" -unattended -nop4 -nosplash -NullRHI -nosound -NoAnalytics \
         -ExecCmds="Automation RunTests L2Import.Core; Quit" -TestExit="Automation Test Queue Empty" -stdout

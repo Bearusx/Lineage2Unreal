@@ -2,7 +2,7 @@
 	"FileVersion": 3,
 	"EngineAssociation": "5.9",
 	"Category": "",
-	"Description": "",
+	"Description": "Lineage 2 Unreal",
 	"Modules": [
 		{
 			"Name": "L2Remastered",
